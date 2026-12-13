@@ -1,0 +1,35 @@
+name: 每日5词推送
+
+on:
+  schedule:
+    # GitHub 用 UTC 时间。下面 '17 0 * * *' = 北京时间每天 08:17
+    # 特意避开整点(0分)高峰，用 17 分，降低延迟/丢任务概率
+    - cron: '17 0 * * *'
+  workflow_dispatch:   # 允许在网页手动点运行，方便测试
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # 允许回写心跳文件，保持仓库活跃
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - run: pip install requests
+
+      - name: 推送每日单词到微信
+        env:
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          CHECKIN_URL: ${{ secrets.CHECKIN_URL }}
+        run: python push_daily_words.py
+
+      - name: 心跳提交（防止60天无活动停用定时任务）
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add last_run.txt
+          git diff --quiet && echo "no changes" || (git commit -m "daily heartbeat" && git push)

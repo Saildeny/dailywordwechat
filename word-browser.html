@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>英语学习 · 单词查询（美剧台词版）</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1f2329; --sub:#646a73; --line:#e5e6eb;
+    --accent:#3370ff; --accent-bg:#eaf1ff; --tag:#f2f3f5;
+    --show1:#f53f3f; --show2:#00b42a; --show3:#165dff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:24px;font-weight:700;margin-bottom:4px}
+  .sub{color:var(--sub);font-size:13px;margin-bottom:22px}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .toolbar input,.toolbar select{
+    flex:1;min-width:200px;padding:11px 14px;border:1px solid var(--line);border-radius:8px;
+    background:var(--card);font-size:14px;outline:none;
+  }
+  .toolbar input:focus{border-color:var(--accent)}
+  .toolbar button{
+    padding:11px 18px;border:none;border-radius:8px;background:var(--accent);color:#fff;
+    font-size:14px;cursor:pointer;font-weight:600;
+  }
+  .toolbar button.ghost{background:var(--tag);color:var(--ink)}
+  .stat{font-size:13px;color:var(--sub);margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:14px}
+  .card-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+  .word{font-size:22px;font-weight:700}
+  .phonetic{color:var(--sub);font-size:14px}
+  .freq{margin-left:auto;font-size:12px;color:var(--sub);background:var(--tag);padding:3px 9px;border-radius:20px}
+  .meaning{color:#374151;font-size:14px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed var(--line)}
+  .ex{margin-top:10px}
+  .ex-en{font-size:14.5px;color:var(--ink)}
+  .ex-zh{font-size:13px;color:var(--sub);margin-top:2px}
+  .src{display:inline-block;font-size:11px;color:#fff;padding:2px 8px;border-radius:5px;margin-left:8px;vertical-align:middle}
+  .s1{background:var(--show1)} .s2{background:var(--show2)} .s3{background:var(--show3)}
+  .empty{text-align:center;color:var(--sub);padding:50px 20px}
+  .loading{text-align:center;color:var(--sub);padding:50px 20px}
+  mark{background:#fff3a3;padding:0 2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>英语学习 · 单词查询</h1>
+  <div class="sub">9485 词词库 · 例句来自《生活大爆炸》《摩登家庭》《老友记》，标注具体剧集出处</div>
+
+  <div class="toolbar">
+    <input id="q" type="text" placeholder="输入单词或释义搜索，如 guarantee / 保证" />
+    <select id="show">
+      <option value="">全部剧集</option>
+      <option value="生活大爆炸">生活大爆炸</option>
+      <option value="摩登家庭">摩登家庭</option>
+      <option value="老友记">老友记</option>
+    </select>
+    <button id="random">随机 5 词</button>
+    <button id="clear" class="ghost">清空</button>
+  </div>
+  <div class="stat" id="stat">加载中…</div>
+  <div id="list"></div>
+</div>
+
+<script src="words.js"></script>
+<script>
+const ALL = window.WORDS_DATA || [];
+const STOP = new Set(['i','you','be','the','a','an','to','it','of','and','that','in','is','was','he','she','we','they','me','him','her','us','them','my','your','do','does','did','have','has','had','for','on','with','as','at','by','from','or','but','if','so','not','no','yes','there','here','what','which','who','how','when','where','why','all','any','some','one','two','will','would','can','could','should','may','might','must','than','then','now','up','down','out','about','over','just','like','well','ok','okay','yeah','get','got','go','going']);
+const LEARNABLE = ALL.filter(w => w.word && w.word.length>=3 && !STOP.has(w.word.toLowerCase()) && !/(男子名|女子名|人名|地名|姓氏)/.test(w.meaning));
+const q=document.getElementById('q'), showSel=document.getElementById('show'), list=document.getElementById('list'), stat=document.getElementById('stat');
+
+const SHOW_CLASS={'生活大爆炸':'s1','摩登家庭':'s2','老友记':'s3'};
+function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function hl(text, kw){
+  text=esc(text);
+  if(!kw) return text;
+  const re=new RegExp('('+kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');
+  return text.replace(re,'<mark>$1</mark>');
+}
+function srcHtml(s){
+  const cls=SHOW_CLASS[s.show]||'s1';
+  const loc=(s.season!=null&&s.episode!=null)?` S${String(s.season).padStart(2,'0')}E${String(s.episode).padStart(2,'0')}`:'';
+  return `<span class="src ${cls}">${esc(s.show)}${loc}</span>`;
+}
+function card(w, kw){
+  let exHtml='';
+  for(const ex of w.examples){
+    let tags=ex.sources.map(srcHtml).join('');
+    exHtml+=`<div class="ex"><div class="ex-en">${hl(ex.en,kw)}${tags}</div>${ex.zh?`<div class="ex-zh">${hl(ex.zh,kw)}</div>`:''}</div>`;
+  }
+  return `<div class="card">
+    <div class="card-head"><span class="word">${hl(w.word,kw)}</span><span class="phonetic">${esc(w.phonetic)}</span><span class="freq">词频 #${w.frequency}</span></div>
+    <div class="meaning">${hl(w.meaning,kw)}</div>
+    ${exHtml}
+  </div>`;
+}
+function render(items, kw){
+  stat.textContent=`显示 ${items.length} 个单词（词库共 ${LEARNABLE.length} 词）`;
+  if(!items.length){list.innerHTML='<div class="empty">没有匹配的单词，换个关键词试试</div>';return;}
+  list.innerHTML=items.slice(0,60).map(w=>card(w,kw)).join('')+
+    (items.length>60?`<div class="empty">仅显示前 60 条，共 ${items.length} 条结果</div>`:'');
+}
+function search(){
+  const kw=q.value.trim().toLowerCase();
+  const sf=showSel.value;
+  let items=LEARNABLE;
+  if(kw){
+    items=items.filter(w=>w.word.toLowerCase().includes(kw)||w.meaning.toLowerCase().includes(kw)||
+      w.examples.some(e=>e.en.toLowerCase().includes(kw)||e.zh.toLowerCase().includes(kw)));
+  }
+  if(sf){
+    items=items.filter(w=>w.examples.some(e=>e.sources.some(s=>s.show===sf)));
+  }
+  render(items,kw);
+}
+q.addEventListener('input',search);
+showSel.addEventListener('change',search);
+document.getElementById('clear').onclick=()=>{q.value='';showSel.value='';render(LEARNABLE.slice(0,40),'');q.focus();};
+document.getElementById('random').onclick=()=>{
+  const arr=[...LEARNABLE].sort(()=>Math.random()-0.5).slice(0,5);
+  render(arr,'');
+};
+render(LEARNABLE.slice(0,40),'');
+</script>
+</body>
+</html>
